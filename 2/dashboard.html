@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>In2Touch — Availability Dashboard</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #1B2A4A;
+    --blue: #3E54CB;
+    --green: #16a34a;
+    --green-bg: #f0fdf4;
+    --green-border: #86efac;
+    --amber: #d97706;
+    --amber-bg: #fffbeb;
+    --amber-border: #fcd34d;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --red-border: #fca5a5;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-400: #9ca3af;
+    --gray-600: #4b5563;
+    --gray-700: #374151;
+    --gray-900: #111827;
+    --radius: 8px;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-900);
+    min-height: 100vh;
+    padding: 1.5rem 1rem 4rem;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+
+  header {
+    background: var(--navy);
+    color: white;
+    padding: 1.25rem 1.5rem;
+    border-radius: var(--radius);
+    margin-bottom: 1.5rem;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header p { font-size: 13px; opacity: 0.7; margin-top: 2px; }
+  .refresh-btn {
+    background: rgba(255,255,255,0.15); color: white;
+    border: 1px solid rgba(255,255,255,0.3); border-radius: var(--radius);
+    padding: 7px 14px; font-size: 13px; cursor: pointer;
+  }
+  .refresh-btn:hover { background: rgba(255,255,255,0.25); }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px; margin-bottom: 1.5rem;
+  }
+  .stat-card {
+    background: white; border: 1px solid var(--gray-200);
+    border-radius: var(--radius); padding: 1rem;
+  }
+  .stat-label { font-size: 12px; color: var(--gray-600); margin-bottom: 4px; }
+  .stat-value { font-size: 26px; font-weight: 700; color: var(--navy); }
+
+  .section-title {
+    font-size: 14px; font-weight: 600; color: var(--navy);
+    margin-bottom: 10px; margin-top: 1.5rem;
+    padding-bottom: 6px; border-bottom: 1px solid var(--gray-200);
+  }
+
+  /* Coverage heatmap */
+  .heatmap-wrap { overflow-x: auto; }
+  table.heatmap {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+    background: white; border: 1px solid var(--gray-200); border-radius: var(--radius); overflow: hidden;
+  }
+  table.heatmap th {
+    background: var(--navy); color: white;
+    padding: 8px 10px; text-align: left; font-weight: 500; font-size: 11px; white-space: nowrap;
+  }
+  table.heatmap td { padding: 7px 10px; border-bottom: 1px solid var(--gray-100); vertical-align: middle; }
+  table.heatmap tr:last-child td { border-bottom: none; }
+  table.heatmap td:first-child { font-weight: 500; color: var(--gray-700); white-space: nowrap; }
+
+  .coverage-pill {
+    display: inline-block; padding: 3px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .pill-good { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+  .pill-warn { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+  .pill-bad  { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+
+  /* Respondent list */
+  .respondent-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+  }
+  .respondent-card {
+    background: white; border: 1px solid var(--gray-200);
+    border-radius: var(--radius); padding: 10px 14px;
+  }
+  .resp-name { font-size: 14px; font-weight: 600; color: var(--gray-900); margin-bottom: 4px; }
+  .resp-meta { font-size: 12px; color: var(--gray-600); }
+  .resp-bar { height: 3px; background: var(--gray-100); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .resp-fill { height: 100%; background: var(--blue); }
+
+  /* Filters */
+  .filters {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .filters select {
+    padding: 7px 10px; font-size: 13px;
+    border: 1px solid var(--gray-200); border-radius: var(--radius);
+    background: white; color: var(--gray-900); cursor: pointer;
+  }
+
+  .loading {
+    text-align: center; padding: 3rem;
+    color: var(--gray-400); font-size: 15px;
+  }
+  .error-banner {
+    background: var(--red-bg); border: 1px solid var(--red-border);
+    color: var(--red); padding: 1rem; border-radius: var(--radius);
+    font-size: 14px; margin-bottom: 1rem; display: none;
+  }
+  .no-data {
+    text-align: center; padding: 3rem;
+    color: var(--gray-400); font-size: 14px;
+    background: white; border: 1px solid var(--gray-200); border-radius: var(--radius);
+  }
+
+  /* Who's available for a slot */
+  .slot-detail { margin-top: 1.5rem; }
+  .slot-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid var(--gray-100);
+    font-size: 13px; flex-wrap: wrap;
+  }
+  .slot-row:last-child { border-bottom: none; }
+  .slot-name-lbl { min-width: 220px; color: var(--gray-700); font-weight: 500; }
+  .names-list { display: flex; flex-wrap: wrap; gap: 5px; }
+  .name-badge {
+    background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border);
+    border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 500;
+  }
+  .no-cover { color: var(--red); font-size: 12px; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>In2Touch — Availability Dashboard</h1>
+      <p>22 Jun – 10 Aug 2025</p>
+    </div>
+    <button class="refresh-btn" onclick="loadData()">&#8635; Refresh</button>
+  </header>
+
+  <div class="error-banner" id="error-banner"></div>
+  <div id="main-content"><div class="loading">Loading responses…</div></div>
+</div>
+
+<script>
+// ── CONFIGURATION ──────────────────────────────────────────
+// Same URL as in form.html
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxNINV32iy7944mkmR8_tMIw7pt8ZKTm7tpRSwev54G7-XtdzdgkpCDbVSs8PwHYgfyWg/exec";
+// ──────────────────────────────────────────────────────────
+
+const venues = [
+  { name: "Clapham Common",    days: ["Monday","Tuesday","Wednesday","Thursday","Saturday"] },
+  { name: "Regent's Park",     days: ["Monday","Tuesday","Wednesday","Thursday"] },
+  { name: "Hyde Park",         days: ["Tuesday","Wednesday"] },
+  { name: "Wandsworth Common", days: ["Tuesday","Wednesday"] },
+  { name: "Richmond",          days: ["Wednesday"] },
+  { name: "Surrey Quays",      days: ["Wednesday"] },
+];
+const dayOrder = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const startDate = new Date(2025, 5, 22);
+
+function addDays(date, n) { const d = new Date(date); d.setDate(d.getDate() + n); return d; }
+function formatDate(d) { return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
+
+const allSlots = [];
+for (let w = 0; w < 8; w++) {
+  const weekStart = addDays(startDate, w * 7);
+  venues.forEach(v => {
+    v.days.forEach(day => {
+      const offset = dayOrder.indexOf(day);
+      const slotDate = addDays(weekStart, offset);
+      allSlots.push({ key: `${v.name} | ${day} | ${formatDate(slotDate)} | Wk${w+1}`, venue: v.name, day, date: formatDate(slotDate), week: w + 1 });
+    });
+  });
+}
+
+let allResponses = [];
+let filterVenue = "all";
+let filterWeek = "all";
+
+async function loadData() {
+  document.getElementById("main-content").innerHTML = '<div class="loading">Loading responses…</div>';
+  document.getElementById("error-banner").style.display = "none";
+  try {
+    const res = await fetch(APPS_SCRIPT_URL);
+    const data = await res.json();
+    allResponses = data.rows || [];
+    renderDashboard();
+  } catch(err) {
+    document.getElementById("error-banner").textContent = "Could not load responses. Check your Apps Script URL is correct and deployed as a web app.";
+    document.getElementById("error-banner").style.display = "block";
+    document.getElementById("main-content").innerHTML = '<div class="no-data">No data loaded.</div>';
+  }
+}
+
+function renderDashboard() {
+  const content = document.getElementById("main-content");
+  if (allResponses.length === 0) {
+    content.innerHTML = '<div class="no-data">No responses yet — share the form with your staff!</div>';
+    return;
+  }
+
+  const filteredSlots = allSlots.filter(s =>
+    (filterVenue === "all" || s.venue === filterVenue) &&
+    (filterWeek === "all" || s.week === parseInt(filterWeek))
+  );
+
+  // Build coverage map: slot key -> array of names who are available
+  const coverageMap = {};
+  filteredSlots.forEach(s => { coverageMap[s.key] = []; });
+  allResponses.forEach(row => {
+    const name = row["Name"];
+    filteredSlots.forEach(s => {
+      if (row[s.key] === "avail") coverageMap[s.key].push(name);
+    });
+  });
+
+  const totalSlots = filteredSlots.length;
+  const coveredSlots = Object.values(coverageMap).filter(arr => arr.length > 0).length;
+  const uncoveredSlots = totalSlots - coveredSlots;
+  const avgCoverage = totalSlots > 0 ? (Object.values(coverageMap).reduce((a, b) => a + b.length, 0) / totalSlots).toFixed(1) : 0;
+
+  let html = "";
+
+  // Stats
+  html += `<div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">Responses</div><div class="stat-value">${allResponses.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Slots covered</div><div class="stat-value">${coveredSlots}/${totalSlots}</div></div>
+    <div class="stat-card"><div class="stat-label">Gaps (0 staff)</div><div class="stat-value" style="color:${uncoveredSlots > 0 ? 'var(--red)' : 'var(--green)'}">${uncoveredSlots}</div></div>
+    <div class="stat-card"><div class="stat-label">Avg staff / slot</div><div class="stat-value">${avgCoverage}</div></div>
+  </div>`;
+
+  // Filters
+  const venueOptions = venues.map(v => `<option value="${v.name}" ${filterVenue===v.name?'selected':''}>${v.name}</option>`).join("");
+  const weekOptions = Array.from({length:8},(_,i)=>`<option value="${i+1}" ${filterWeek==i+1?'selected':''}>Week ${i+1}</option>`).join("");
+  html += `<div class="filters">
+    <select onchange="filterVenue=this.value;renderDashboard()"><option value="all">All venues</option>${venueOptions}</select>
+    <select onchange="filterWeek=this.value;renderDashboard()"><option value="all">All weeks</option>${weekOptions}</select>
+  </div>`;
+
+  // Coverage heatmap by venue + day
+  html += `<div class="section-title">Coverage by venue & day</div><div class="heatmap-wrap"><table class="heatmap"><thead><tr><th>Venue</th><th>Day</th><th>Date</th><th>Wk</th><th>Available staff</th></tr></thead><tbody>`;
+  filteredSlots.forEach(s => {
+    const names = coverageMap[s.key];
+    const count = names.length;
+    const pillClass = count >= 2 ? "pill-good" : count === 1 ? "pill-warn" : "pill-bad";
+    const pillText = count === 0 ? "No cover" : `${count} staff`;
+    html += `<tr>
+      <td>${s.venue}</td>
+      <td>${s.day}</td>
+      <td>${s.date}</td>
+      <td>${s.week}</td>
+      <td>
+        <span class="coverage-pill ${pillClass}">${pillText}</span>
+        ${names.length > 0 ? `<span style="font-size:11px; color:var(--gray-400); margin-left:6px;">${names.join(", ")}</span>` : ""}
+      </td>
+    </tr>`;
+  });
+  html += `</tbody></table></div>`;
+
+  // Respondents list
+  html += `<div class="section-title">Who's responded</div><div class="respondent-grid">`;
+  allResponses.forEach(row => {
+    const name = row["Name"];
+    const availCount = allSlots.filter(s => row[s.key] === "avail").length;
+    const unavailCount = allSlots.filter(s => row[s.key] === "unavail").length;
+    const pct = Math.round((availCount / allSlots.length) * 100);
+    html += `<div class="respondent-card">
+      <div class="resp-name">${name}</div>
+      <div class="resp-meta">${availCount} available &middot; ${unavailCount} unavailable</div>
+      <div class="resp-bar"><div class="resp-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  content.innerHTML = html;
+}
+
+loadData();
+</script>
+</body>
+</html>

@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>In2Touch — Staff Availability</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #1B2A4A;
+    --blue: #3E54CB;
+    --green: #16a34a;
+    --green-bg: #f0fdf4;
+    --green-border: #86efac;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --red-border: #fca5a5;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-400: #9ca3af;
+    --gray-600: #4b5563;
+    --gray-900: #111827;
+    --radius: 8px;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-900);
+    min-height: 100vh;
+    padding: 1.5rem 1rem 4rem;
+  }
+  .container { max-width: 640px; margin: 0 auto; }
+
+  header {
+    background: var(--navy);
+    color: white;
+    padding: 1.25rem 1.5rem;
+    border-radius: var(--radius);
+    margin-bottom: 1.5rem;
+  }
+  header h1 { font-size: 18px; font-weight: 600; margin-bottom: 2px; }
+  header p { font-size: 13px; opacity: 0.75; }
+
+  .name-section {
+    background: white;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .name-section label { display: block; font-size: 13px; color: var(--gray-600); margin-bottom: 6px; font-weight: 500; }
+  .name-section input {
+    width: 100%; padding: 10px 12px; font-size: 15px;
+    border: 1px solid var(--gray-200); border-radius: var(--radius);
+    background: white; color: var(--gray-900);
+    outline: none;
+  }
+  .name-section input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(62,84,203,0.1); }
+
+  .legend {
+    display: flex; gap: 16px; margin-bottom: 1.25rem;
+    font-size: 12px; color: var(--gray-600); align-items: center;
+    background: white; padding: 10px 14px;
+    border: 1px solid var(--gray-200); border-radius: var(--radius);
+  }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot-avail { background: var(--green); }
+  .dot-unavail { background: var(--red); }
+  .dot-none { background: var(--gray-200); border: 1px solid var(--gray-400); }
+
+  .progress-wrap { margin-bottom: 1.5rem; }
+  .progress-label { font-size: 12px; color: var(--gray-600); margin-bottom: 5px; }
+  .progress-bar { height: 4px; background: var(--gray-200); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--blue); transition: width 0.2s; width: 0%; }
+
+  .day-group { margin-bottom: 1.25rem; }
+  .day-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .day-label {
+    font-size: 13px; font-weight: 600; color: var(--navy);
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .toggle-all {
+    font-size: 12px; color: var(--blue); cursor: pointer;
+    border: none; background: none; text-decoration: underline;
+  }
+  .slot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 6px;
+  }
+  .slot-btn {
+    padding: 9px 11px;
+    border-radius: var(--radius);
+    border: 1px solid var(--gray-200);
+    background: white;
+    cursor: pointer;
+    display: flex; flex-direction: column; gap: 2px;
+    text-align: left;
+    transition: border-color 0.1s, background 0.1s;
+  }
+  .slot-btn:hover { border-color: var(--gray-400); }
+  .slot-venue { font-size: 12px; font-weight: 600; color: var(--gray-900); }
+  .slot-date { font-size: 11px; color: var(--gray-400); }
+
+  .slot-btn.avail {
+    background: var(--green-bg);
+    border-color: var(--green-border);
+  }
+  .slot-btn.avail .slot-venue { color: var(--green); }
+  .slot-btn.avail .slot-date { color: var(--green); opacity: 0.8; }
+
+  .slot-btn.unavail {
+    background: var(--red-bg);
+    border-color: var(--red-border);
+    opacity: 0.75;
+  }
+  .slot-btn.unavail .slot-venue { color: var(--red); }
+  .slot-btn.unavail .slot-date { color: var(--red); opacity: 0.8; }
+
+  .submit-wrap { margin-top: 2rem; }
+  .submit-btn {
+    width: 100%; padding: 14px;
+    background: var(--blue); color: white;
+    border: none; border-radius: var(--radius);
+    font-size: 16px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .submit-btn:hover { opacity: 0.9; }
+  .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .success {
+    display: none;
+    text-align: center; padding: 2.5rem 1rem;
+    background: var(--green-bg); border: 1px solid var(--green-border);
+    border-radius: var(--radius); margin-top: 1.5rem;
+  }
+  .success h2 { font-size: 20px; color: var(--green); margin-bottom: 6px; }
+  .success p { font-size: 14px; color: var(--gray-600); }
+
+  .error-msg {
+    display: none; color: var(--red);
+    font-size: 13px; margin-top: 8px; text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>In2Touch — Staff Availability</h1>
+    <p>22 Jun – 10 Aug 2025 &nbsp;·&nbsp; 8 weeks</p>
+  </header>
+
+  <div class="name-section">
+    <label for="staff-name">Your full name</label>
+    <input type="text" id="staff-name" placeholder="e.g. Jordan Smith" autocomplete="name" />
+  </div>
+
+  <div class="legend">
+    <span><span class="dot dot-avail"></span>Available</span>
+    <span><span class="dot dot-unavail"></span>Unavailable</span>
+    <span><span class="dot dot-none"></span>Not answered</span>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-label" id="prog-label">0 of <span id="total">0</span> slots answered</div>
+    <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+  </div>
+
+  <div id="slots-container"></div>
+
+  <div class="submit-wrap">
+    <button class="submit-btn" id="submit-btn" onclick="handleSubmit()">Submit availability</button>
+    <div class="error-msg" id="error-msg"></div>
+  </div>
+
+  <div class="success" id="success">
+    <h2>&#10003; Submitted!</h2>
+    <p>Thanks — your availability has been saved.</p>
+  </div>
+</div>
+
+<script>
+// ── CONFIGURATION ──────────────────────────────────────────
+// Replace this with your deployed Apps Script Web App URL
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxNINV32iy7944mkmR8_tMIw7pt8ZKTm7tpRSwev54G7-XtdzdgkpCDbVSs8PwHYgfyWg/exec";
+// ──────────────────────────────────────────────────────────
+
+const venues = [
+  { name: "Clapham Common",    days: ["Monday","Tuesday","Wednesday","Thursday","Saturday"] },
+  { name: "Regent's Park",     days: ["Monday","Tuesday","Wednesday","Thursday"] },
+  { name: "Hyde Park",         days: ["Tuesday","Wednesday"] },
+  { name: "Wandsworth Common", days: ["Tuesday","Wednesday"] },
+  { name: "Richmond",          days: ["Wednesday"] },
+  { name: "Surrey Quays",      days: ["Wednesday"] },
+];
+
+const dayOrder = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+const startDate = new Date(2025, 5, 22); // 22 June 2025
+
+function addDays(date, n) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + n);
+  return d;
+}
+
+function formatDate(d) {
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+const slots = [];
+for (let w = 0; w < 8; w++) {
+  const weekStart = addDays(startDate, w * 7);
+  venues.forEach(v => {
+    v.days.forEach(day => {
+      const offset = dayOrder.indexOf(day);
+      const slotDate = addDays(weekStart, offset);
+      slots.push({
+        id: `slot_${slots.length}`,
+        venue: v.name,
+        day,
+        date: formatDate(slotDate),
+        week: w + 1,
+      });
+    });
+  });
+}
+slots.sort((a, b) => {
+  const da = new Date(a.date + " 2025");
+  const db = new Date(b.date + " 2025");
+  return da - db || dayOrder.indexOf(a.day) - dayOrder.indexOf(b.day);
+});
+
+const stateMap = {};
+slots.forEach(s => stateMap[s.id] = "unanswered");
+document.getElementById("total").textContent = slots.length;
+
+function renderSlots() {
+  const container = document.getElementById("slots-container");
+  container.innerHTML = "";
+
+  const byDay = {};
+  slots.forEach(s => {
+    if (!byDay[s.day]) byDay[s.day] = [];
+    byDay[s.day].push(s);
+  });
+
+  dayOrder.filter(d => byDay[d]).forEach(day => {
+    const group = document.createElement("div");
+    group.className = "day-group";
+
+    const header = document.createElement("div");
+    header.className = "day-header";
+
+    const label = document.createElement("span");
+    label.className = "day-label";
+    label.textContent = day + "s";
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.className = "toggle-all";
+    toggleBtn.textContent = "mark all available";
+    toggleBtn.onclick = () => toggleDay(day);
+
+    header.appendChild(label);
+    header.appendChild(toggleBtn);
+    group.appendChild(header);
+
+    const grid = document.createElement("div");
+    grid.className = "slot-grid";
+
+    byDay[day].forEach(s => {
+      const btn = document.createElement("button");
+      btn.id = `btn_${s.id}`;
+      btn.className = "slot-btn" + (stateMap[s.id] === "avail" ? " avail" : stateMap[s.id] === "unavail" ? " unavail" : "");
+      btn.innerHTML = `<span class="slot-venue">${s.venue}</span><span class="slot-date">${s.date} &middot; Wk ${s.week}</span>`;
+      btn.onclick = () => cycleState(s.id);
+      grid.appendChild(btn);
+    });
+
+    group.appendChild(grid);
+    container.appendChild(group);
+  });
+
+  updateProgress();
+}
+
+function cycleState(id) {
+  const cur = stateMap[id];
+  stateMap[id] = cur === "unanswered" ? "avail" : cur === "avail" ? "unavail" : "unanswered";
+  const btn = document.getElementById(`btn_${id}`);
+  btn.className = "slot-btn" + (stateMap[id] === "avail" ? " avail" : stateMap[id] === "unavail" ? " unavail" : "");
+  updateProgress();
+}
+
+function toggleDay(day) {
+  const ids = slots.filter(s => s.day === day).map(s => s.id);
+  const allAvail = ids.every(id => stateMap[id] === "avail");
+  ids.forEach(id => {
+    stateMap[id] = allAvail ? "unanswered" : "avail";
+    const btn = document.getElementById(`btn_${id}`);
+    btn.className = "slot-btn" + (stateMap[id] === "avail" ? " avail" : "");
+  });
+  updateProgress();
+}
+
+function updateProgress() {
+  const answered = Object.values(stateMap).filter(v => v !== "unanswered").length;
+  document.getElementById("prog-label").textContent = `${answered} of ${slots.length} slots answered`;
+  document.getElementById("prog-fill").style.width = Math.round((answered / slots.length) * 100) + "%";
+}
+
+async function handleSubmit() {
+  const name = document.getElementById("staff-name").value.trim();
+  const errEl = document.getElementById("error-msg");
+  errEl.style.display = "none";
+
+  if (!name) { errEl.textContent = "Please enter your name."; errEl.style.display = "block"; return; }
+  if (Object.values(stateMap).every(v => v === "unanswered")) {
+    errEl.textContent = "Please mark at least one slot before submitting.";
+    errEl.style.display = "block"; return;
+  }
+
+  const btn = document.getElementById("submit-btn");
+  btn.disabled = true;
+  btn.textContent = "Submitting…";
+
+  const payload = {
+    name,
+    slots: slots.map(s => ({ ...s, state: stateMap[s.id] }))
+  };
+
+  try {
+    await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    document.querySelector(".submit-wrap").style.display = "none";
+    document.getElementById("success").style.display = "block";
+  } catch(err) {
+    btn.disabled = false;
+    btn.textContent = "Submit availability";
+    errEl.textContent = "Something went wrong — please try again.";
+    errEl.style.display = "block";
+  }
+}
+
+renderSlots();
+</script>
+</body>
+</html>
